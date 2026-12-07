@@ -131,7 +131,8 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--teal) 
     </div>
     <p class="hint" id="histInfo"></p>
     <table class="stack"><thead><tr><th>Alumno</th><th>Curso</th><th class="n">Salidas</th><th class="n">Permitidas</th><th class="n">Excesos</th><th class="n">Pasan a descontar</th></tr></thead><tbody id="hrows"></tbody></table>
-    <p class="hint">Toca un alumno para ver cada salida y cambiar qué excesos se descuentan.</p>
+    <p class="hint">Toca un alumno para ver cada salida, borrar las que no quieras que cuenten o cambiar qué excesos se descuentan.</p>
+    <button class="btn ghost" id="clrPeriod" style="margin-top:8px">Borrar las salidas de este periodo</button>
   </section>
 
   <section id="stud" hidden>
@@ -179,6 +180,9 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--teal) 
       <p style="margin:0 0 10px">Todo se guarda solo en el navegador de este móvil, no en internet. Si borras los datos del navegador o cambias de móvil se pierde, así que descarga una copia de vez en cuando.</p>
       <div class="row"><button class="btn" id="bk">Descargar copia de seguridad</button><label class="btn ghost" for="rs" style="margin:0;font-size:16px">Restaurar copia</label><input type="file" id="rs" accept=".json,application/json" hidden></div>
       <p class="hint" id="lastSave"></p>
+      <h3 style="margin:18px 0 6px">Empezar de cero</h3>
+      <div class="row"><button class="btn ghost" id="rsExits">Borrar todas las salidas</button><button class="btn warn" id="rsAll">Borrar todo</button></div>
+      <p class="hint">«Borrar todas las salidas» deja los alumnos y cursos (y sus QR siguen valiendo). «Borrar todo» quita también alumnos y cursos.</p>
     </div>
   </section>
 </main>
@@ -369,8 +373,21 @@ function renderToday(){
   const rows=items(k).filter(e=>e.t>=d0).sort((a,b)=>b.t-a.t);
   $('#todayEmpty').hidden=rows.length>0;
   $('#today').innerHTML=rows.map(e=>{const st=byId(e.sid)||{name:'(alumno borrado)',course:''},s=stats(e.sid,k);
-    return '<tr><td class="n">'+hhmm(e.t)+'</td><td>'+esc(st.name)+'</td><td>'+esc(st.course)+'</td><td class="n">'+s.used+' / '+s.allowed+'</td><td>'+(e.excess?'<span class="badge">Exceso</span>':'')+'</td></tr>'}).join('');
+    return '<tr><td class="n">'+hhmm(e.t)+'</td><td>'+esc(st.name)+'</td><td>'+esc(st.course)+'</td><td class="n">'+s.used+' / '+s.allowed+'</td><td>'+(e.excess?'<span class="badge">Exceso</span> ':'')+'<button class="btn ghost small" data-tdel="'+e.id+'">Borrar</button></td></tr>'}).join('');
 }
+$('#today').onclick=e=>{const b=e.target.closest('[data-tdel]');if(!b)return;const k=mk(new Date()),it=items(k).find(x=>x.id===b.dataset.tdel);if(!it)return;const st=byId(it.sid)||{name:'este alumno'};
+  confirmBox('¿Borrar esta salida?',st.name+' a las '+hhmm(it.t)+'. No contará para su límite.','Borrar salida',()=>removeExits(x=>x.id===it.id))};
+
+function confirmBox(title,text,label,fn){
+  const md=$('#md');md.className='modal';
+  md.innerHTML='<h2 style="font-size:24px">'+esc(title)+'</h2><p>'+esc(text)+'</p><p class="hint">No se puede deshacer. Si quieres, descarga antes una copia de seguridad en Ajustes.</p><div class="row"><button class="btn warn" id="cok">'+esc(label)+'</button><button class="btn ghost" id="cno">Cancelar</button></div>';
+  $('#ov').hidden=false;$('#cno').focus();
+  $('#cno').onclick=()=>{$('#ov').hidden=true};
+  $('#cok').onclick=()=>{$('#ov').hidden=true;fn();persist();renderAll()};
+}
+function removeExits(pred){let n=0;for(const k of Object.keys(S.months)){const a=S.months[k],b=a.filter(e=>!pred(e,k));n+=a.length-b.length;if(b.length)S.months[k]=b;else delete S.months[k]}return n}
+const sal=n=>n===1?'1 salida':n+' salidas';
+const nExits=pred=>Object.entries(S.months).reduce((a,[k,arr])=>a+arr.filter(e=>pred(e,k)).length,0);
 
 /* ---------- historial ---------- */
 function renderHist(){
@@ -388,8 +405,9 @@ function detail(sid){
     $('#md').innerHTML='<div class="row" style="justify-content:space-between"><h2 style="font-size:24px">'+esc(st.name)+'</h2><button class="btn ghost small" id="mx">Cerrar</button></div>'+
      '<p class="hint">'+esc(st.course)+' · '+mName(k)+' · '+s.used+' de '+s.allowed+' salidas'+(s.carried?' (límite rebajado '+s.carried+')':'')+'</p>'+
      (s.ex.length?'<table><thead><tr><th>Día</th><th class="n">Hora</th><th></th><th>Descontar</th><th></th></tr></thead><tbody>'+
-      s.ex.slice().sort((a,b)=>a.t-b.t).map(e=>'<tr><td>'+dmy(e.t)+'</td><td class="n">'+hhmm(e.t)+'</td><td>'+(e.excess?'<span class="badge">Exceso</span>':'')+'</td><td>'+(e.excess?'<input type="checkbox" data-d="'+e.id+'"'+(e.discount?' checked':'')+' aria-label="Descontar del mes siguiente">':'')+'</td><td><button class="btn ghost small" data-del="'+e.id+'">Borrar</button></td></tr>').join('')+'</tbody></table>':'<p>Sin salidas este mes.</p>');
+      s.ex.slice().sort((a,b)=>a.t-b.t).map(e=>'<tr><td>'+dmy(e.t)+'</td><td class="n">'+hhmm(e.t)+'</td><td>'+(e.excess?'<span class="badge">Exceso</span>':'')+'</td><td>'+(e.excess?'<input type="checkbox" data-d="'+e.id+'"'+(e.discount?' checked':'')+' aria-label="Descontar del mes siguiente">':'')+'</td><td><button class="btn ghost small" data-del="'+e.id+'">Borrar</button></td></tr>').join('')+'</tbody></table><button class="btn ghost" id="clrSt" style="margin-top:12px">Borrar todas sus salidas de este periodo</button>':'<p>Sin salidas este mes.</p>');
     $('#mx').onclick=()=>{$('#ov').hidden=true};
+    const cb=$('#clrSt');if(cb)cb.onclick=()=>confirmBox((s.used===1?'¿Borrar su salida?':'¿Borrar sus '+s.used+' salidas?'),st.name+': se borrarán todas sus salidas de '+mName(k)+'.','Borrar salidas',()=>removeExits((e,kk)=>kk===k&&e.sid===sid));
   };
   draw();$('#ov').hidden=false;
   $('#md').onchange=e=>{const id=e.target.dataset.d;if(!id)return;const it=items(k).find(x=>x.id===id);if(it){it.discount=e.target.checked;persist('m-'+k);renderHist()}};
@@ -399,6 +417,10 @@ function detail(sid){
 }
 $('#hrows').onclick=e=>{const r=e.target.closest('tr');if(r)detail(r.dataset.sid)};
 $('#hrows').onkeydown=e=>{if(e.key==='Enter'){const r=e.target.closest('tr');if(r)detail(r.dataset.sid)}};
+$('#clrPeriod').onclick=()=>{const k=$('#hm').value||mk(new Date()),c=$('#hc').value;
+  const pred=(e,kk)=>kk===k&&(!c||(byId(e.sid)||{}).course===c);const n=nExits(pred);
+  if(!n)return toastPlain('No hay salidas que borrar en este periodo');
+  confirmBox('¿Borrar '+sal(n)+'?','Se borrarán todas las salidas de '+mName(k)+(c?' del curso '+c:' de todos los cursos')+'. Los alumnos se mantienen.','Borrar '+sal(n),()=>removeExits(pred))};
 $('#hm').onchange=renderHist;$('#hc').onchange=renderHist;
 $('#ov').onclick=e=>{if(e.target.id==='ov')$('#ov').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#ov').hidden=true});
@@ -479,6 +501,10 @@ tabs.forEach(b=>b.onclick=()=>go(b.dataset.t));
 $('#sub').onclick=()=>{if(S.students.length)go('conf')};
 
 function renderAll(){renderStudents();renderToday();renderHist();renderConf()}
+$('#rsExits').onclick=()=>{const n=nExits(()=>true);if(!n)return toastPlain('No hay salidas registradas');
+  confirmBox((n===1?'¿Borrar la salida registrada?':'¿Borrar las '+n+' salidas?'),'Se borra todo el historial de salidas y excesos de todos los cursos. Alumnos, cursos y ajustes se mantienen.','Borrar todas las salidas',()=>{S.months={}})};
+$('#rsAll').onclick=()=>confirmBox('¿Borrar todo?','Se borran todos los alumnos, cursos y salidas de este móvil. Los ajustes se mantienen. Los QR impresos dejarán de valer.','Borrar todo',()=>{S.months={};S.students=[];S.courses=[]});
+
 /* ---------- copia de seguridad ---------- */
 $('#bk').onclick=()=>{const d=new Date();save('copia-pases-bano-'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.json',JSON.stringify(S),'Copia descargada. Guárdala en Drive o en el correo.')};
 $('#rs').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
