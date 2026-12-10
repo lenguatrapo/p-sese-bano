@@ -424,7 +424,8 @@ const nExits=pred=>Object.entries(S.months).reduce((a,[k,arr])=>a+arr.filter(e=>
 /* ---------- historial ---------- */
 function renderHist(){
   const k=$('#hm').value||mk(new Date()),c=$('#hc').value;
-  const list=S.students.filter(s=>!c||s.course===c).sort((a,b)=>a.course.localeCompare(b.course,'es')||a.name.localeCompare(b.name,'es'));
+  const st0={};const sx=id=>st0[id]||(st0[id]=stats(id,k));const lastT=id=>Math.max(0,...sx(id).ex.map(e=>e.t));
+  const list=S.students.filter(s=>!c||s.course===c).sort((a,b)=>(sx(b.id).used>0)-(sx(a.id).used>0)||sx(b.id).used-sx(a.id).used||lastT(b.id)-lastT(a.id)||a.course.localeCompare(b.course,'es')||a.name.localeCompare(b.name,'es'));
   const tot=list.reduce((a,s)=>{const x=stats(s.id,k);a.u+=x.used;a.e+=x.excess;return a},{u:0,e:0});
   $('#histInfo').textContent=list.length?mName(k)+': '+tot.u+' salidas en total, '+tot.e+' con exceso. Límite: '+S.settings.limit+' al mes.':'Aún no hay alumnos. Añádelos en «Alumnos y cursos».';
   $('#hrows').innerHTML=list.map(s=>{const x=stats(s.id,k);
