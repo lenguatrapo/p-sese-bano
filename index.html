@@ -168,6 +168,9 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--teal) 
     <form class="panel" id="cform" style="max-width:520px">
       <label for="lim">Salidas permitidas al mes por alumno</label>
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn ghost" data-step="-1" aria-label="Una menos">−</button><input id="lim" type="number" min="0" max="99" inputmode="numeric" style="text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn ghost" data-step="1" aria-label="Una más">+</button></div>
+      <label for="tm" style="margin-top:14px">Al registrar una salida</label>
+      <select id="tm"><option value="1">Cronometrar hasta que vuelva (el 2.º escaneo es la vuelta)</option><option value="0">Solo registrar la salida, sin cronometrar</option></select>
+      <p class="hint">En cada salida puedes cambiarlo con el botón que aparece en la tarjeta del alumno.</p>
       <label for="lm" style="margin-top:14px">Avisar en rojo si está fuera más de (minutos)</label>
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn ghost" data-lstep="-1" aria-label="Un minuto menos">−</button><input id="lm" type="number" min="1" max="120" inputmode="numeric" style="text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn ghost" data-lstep="1" aria-label="Un minuto más">+</button></div>
       <label for="sd" style="margin-top:14px">El mes empieza el día</label>
@@ -218,8 +221,8 @@ function clean(v){
   v=v&&typeof v==='object'?v:{};const st=v.settings||{};
   const students=(Array.isArray(v.students)?v.students:[]).filter(s=>s&&s.id).map(s=>({id:String(s.id),name:String(s.name||''),course:String(s.course||'')}));
   const cs=[...new Set([...(Array.isArray(v.courses)?v.courses.map(String):[]),...students.map(s=>s.course)])].filter(Boolean);
-  const months={};for(const [k,a] of Object.entries(v.months||{}))if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(a))months[k]=a.filter(e=>e&&e.sid).map(e=>({id:String(e.id||uid()),sid:String(e.sid),t:+e.t,excess:!!e.excess,discount:!!e.discount,...(+e.back?{back:+e.back}:{})}));
-  return{settings:{limit:Number.isFinite(+st.limit)?+st.limit:4,defDiscount:st.defDiscount!==false,startDay:Math.min(28,Math.max(1,parseInt(st.startDay,10)||1)),longMin:Math.min(120,Math.max(1,parseInt(st.longMin,10)||10))},courses:cs,students,months,saved:v.saved||0};
+  const months={};for(const [k,a] of Object.entries(v.months||{}))if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(a))months[k]=a.filter(e=>e&&e.sid).map(e=>({id:String(e.id||uid()),sid:String(e.sid),t:+e.t,excess:!!e.excess,discount:!!e.discount,...(+e.back?{back:+e.back}:{}),...(e.noTimer?{noTimer:true}:{})}));
+  return{settings:{limit:Number.isFinite(+st.limit)?+st.limit:4,defDiscount:st.defDiscount!==false,startDay:Math.min(28,Math.max(1,parseInt(st.startDay,10)||1)),longMin:Math.min(120,Math.max(1,parseInt(st.longMin,10)||10)),timer:st.timer!==false},courses:cs,students,months,saved:v.saved||0};
 }
 function persist(){
   S.saved=Date.now();
@@ -258,8 +261,8 @@ function handleCode(raw){
 const fmtMin=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<60?m+' min':Math.floor(m/60)+' h '+pad(m%60)+' min'};
 const LONG=()=>Math.min(120,Math.max(1,parseInt(S.settings.longMin,10)||10));/* minutos: a partir de aquí se marca en rojo */
 function openExit(sid){const now=Date.now(),d0=new Date(new Date().setHours(0,0,0,0)).getTime();
-  return Object.values(S.months).flat().filter(e=>e.sid===sid&&!e.back&&e.t>=d0&&now-e.t<3*3600e3).sort((a,b)=>b.t-a.t)[0]}
-function openAll(){const d0=new Date(new Date().setHours(0,0,0,0)).getTime(),now=Date.now();return Object.values(S.months).flat().filter(e=>!e.back&&e.t>=d0&&now-e.t<3*3600e3).sort((a,b)=>a.t-b.t)}
+  return Object.values(S.months).flat().filter(e=>e.sid===sid&&!e.back&&!e.noTimer&&e.t>=d0&&now-e.t<3*3600e3).sort((a,b)=>b.t-a.t)[0]}
+function openAll(){const d0=new Date(new Date().setHours(0,0,0,0)).getTime(),now=Date.now();return Object.values(S.months).flat().filter(e=>!e.back&&!e.noTimer&&e.t>=d0&&now-e.t<3*3600e3).sort((a,b)=>a.t-b.t)}
 function markBack(e){
   e.back=Date.now();persist();last={k:mk(new Date(e.t)),id:e.id,back:true};
   const st=byId(e.sid)||{name:'Alumno',course:''},dur=e.back-e.t,p=$('#pass');
@@ -275,10 +278,10 @@ function attempt(st){
 }
 function record(st,excess,discount){
   const t=Date.now(),k=mk(new Date(t));
-  const e={id:uid(),sid:st.id,t,excess,discount:excess&&discount};
+  const e={id:uid(),sid:st.id,t,excess,discount:excess&&discount};if(S.settings.timer===false)e.noTimer=true;
   (S.months[k]=S.months[k]||[]).push(e);persist('m-'+k);
   last={k,id:e.id};
-  $('#pass').style.background='';showPass(st,e);renderToday();renderHist();
+  $('#pass').style.background='';showPass(st,e);renderOut();renderToday();renderHist();
   toast(st.name+' sale a las '+hhmm(t));
 }
 function undo(){
@@ -299,8 +302,13 @@ function showPass(st,e){
    '<div class="time">'+hhmm(e.t)+'</div><div>'+dmy(e.t)+' · salida '+s.used+' de '+s.allowed+' este mes'+(s.carried?' (límite rebajado '+s.carried+' por excesos del mes pasado)':'')+'</div>'+
    (e.excess?'<div class="status"><span class="badge">Exceso con permiso'+(e.discount?' · se descontará':'')+'</span></div>':
     '<div class="status">'+(left<=0?'Ha agotado sus salidas de este mes.':left===1?'Le queda 1 salida este mes.':'Le quedan '+left+' salidas este mes.')+'</div>')+
+   '<div class="row" style="margin-top:12px;gap:8px">'+(e.noTimer?'<span>Registro terminado, sin cronometrar.</span><button class="btn small" data-timer="'+e.id+'">Cronometrar hasta que vuelva</button>':'<span><b>Cronometrando</b> hasta que vuelva.</span><button class="btn small ghost" style="border-color:currentColor;color:inherit" data-notimer="'+e.id+'">Terminar registro sin cronometrar</button>')+'</div>'+
    '<div class="holes" aria-hidden="true">'+holes(s)+'</div>';
 }
+$('#pass').addEventListener('click',ev=>{const a=ev.target.closest('[data-notimer],[data-timer]');if(!a)return;
+  const id=a.dataset.notimer||a.dataset.timer,it=Object.values(S.months).flat().find(x=>x.id===id);if(!it)return;
+  if(a.dataset.notimer){it.noTimer=true;toastPlain('Registro terminado. Listo para el siguiente alumno.')}else{delete it.noTimer;toastPlain('Cronometrando hasta que vuelva')}
+  persist();const st=byId(it.sid);if(st)showPass(st,it);renderOut();renderToday()});
 function passMsg(t){const p=$('#pass');p.style.background='';p.className='pass empty';p.innerHTML='<div><h3>'+esc(t)+'</h3><p class="hint">Prueba otra vez o busca al alumno por su nombre.</p></div>'}
 function stopCard(st,s){
   const md=$('#md');md.className='modal stop';
@@ -390,13 +398,15 @@ function renderToday(){
   $('#todayEmpty').hidden=rows.length>0;
   $('#today').innerHTML=rows.map(e=>{const st=byId(e.sid)||{name:'(alumno borrado)',course:''},s=stats(e.sid,k);
     const dur=(e.back||Date.now())-e.t;
-    return '<tr><td class="n">'+hhmm(e.t)+'</td><td class="n">'+(e.back?hhmm(e.back):'—')+'</td><td>'+esc(st.name)+'</td><td>'+esc(st.course)+'</td><td class="n">'+(e.back?(dur>LONG()*60000?'<span class="badge">'+fmtMin(dur)+'</span>':fmtMin(dur)):'<i>fuera</i>')+'</td><td class="n">'+s.used+' / '+s.allowed+'</td><td>'+(e.excess?'<span class="badge">Exceso</span> ':'')+'<button class="btn ghost small" data-tdel="'+e.id+'">Borrar</button></td></tr>'}).join('');
+    return '<tr><td class="n">'+hhmm(e.t)+'</td><td class="n">'+(e.back?hhmm(e.back):'—')+'</td><td>'+esc(st.name)+'</td><td>'+esc(st.course)+'</td><td class="n">'+(e.noTimer?'—':e.back?(dur>LONG()*60000?'<span class="badge">'+fmtMin(dur)+'</span>':fmtMin(dur)):'<i>fuera</i>')+'</td><td class="n">'+s.used+' / '+s.allowed+'</td><td>'+(e.excess?'<span class="badge">Exceso</span> ':'')+'<button class="btn ghost small" data-tdel="'+e.id+'">Borrar</button></td></tr>'}).join('');
 }
 function renderOut(){const o=openAll();$('#outBox').hidden=!o.length;const now=Date.now();
   $('#out').innerHTML=o.map(e=>{const st=byId(e.sid)||{name:'(alumno borrado)',course:''},d=now-e.t;
     return '<div class="panel row" style="justify-content:space-between;margin-bottom:8px;padding:10px 14px'+(d>LONG()*60000?';border-color:var(--warn)':'')+'"><div><b>'+esc(st.name)+'</b> <span class="hint">'+esc(st.course)+' · salió a las '+hhmm(e.t)+'</span><div style="font-weight:700'+(d>LONG()*60000?';color:var(--warn)':'')+'">'+fmtMin(d)+' fuera</div></div><button class="btn small" data-back="'+e.id+'">Ha vuelto</button></div>'}).join('')}
 $('#out').onclick=e=>{const b=e.target.closest('[data-back]');if(!b)return;const it=openAll().find(x=>x.id===b.dataset.back);if(it)markBack(it)};
 setInterval(()=>{if(!$('#scan').hidden){renderOut();if(openAll().length)renderToday()}},30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderOut();renderToday()}});
+window.addEventListener('pageshow',()=>{renderOut();renderToday()});
 $('#today').onclick=e=>{const b=e.target.closest('[data-tdel]');if(!b)return;const k=mk(new Date()),it=items(k).find(x=>x.id===b.dataset.tdel);if(!it)return;const st=byId(it.sid)||{name:'este alumno'};
   confirmBox('¿Borrar esta salida?',st.name+' a las '+hhmm(it.t)+'. No contará para su límite.','Borrar salida',()=>removeExits(x=>x.id===it.id))};
 
@@ -509,12 +519,12 @@ $('#csv').onclick=()=>{
 };
 
 /* ---------- ajustes ---------- */
-function renderConf(){$('#lim').value=S.settings.limit;$('#lm').value=LONG();$('#sd').value=String(SD());sdHint();$('#hml').textContent=SD()===1?'Mes':'Periodo que empieza en';$('#dd').checked=!!S.settings.defDiscount;$('#lastSave').textContent=S.saved?'Último cambio guardado: '+dmy(S.saved)+' a las '+hhmm(S.saved):''}
+function renderConf(){$('#lim').value=S.settings.limit;$('#tm').value=S.settings.timer===false?'0':'1';$('#lm').value=LONG();$('#sd').value=String(SD());sdHint();$('#hml').textContent=SD()===1?'Mes':'Periodo que empieza en';$('#dd').checked=!!S.settings.defDiscount;$('#lastSave').textContent=S.saved?'Último cambio guardado: '+dmy(S.saved)+' a las '+hhmm(S.saved):''}
 $('#sd').innerHTML=Array.from({length:28},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');
 function sdHint(){const d=+$('#sd').value||1;$('#sdHint').textContent=d===1?'Mes natural: del 1 al último día del mes.':'Cada periodo va del día '+d+' de un mes al día '+(d-1)+' del mes siguiente. El contador de salidas se reinicia el día '+d+'.'}
 $('#sd').onchange=sdHint;
 $('#cform').onclick=e=>{const lb=e.target.closest('[data-lstep]');if(lb){$('#lm').value=Math.max(1,Math.min(120,(parseInt($('#lm').value,10)||10)+ +lb.dataset.lstep));return}const b=e.target.closest('[data-step]');if(!b)return;$('#lim').value=Math.max(0,Math.min(99,(parseInt($('#lim').value,10)||0)+ +b.dataset.step))};
-$('#cform').onsubmit=e=>{e.preventDefault();const old=SD();S.settings={limit:Math.max(0,Math.min(99,parseInt($('#lim').value,10)||0)),defDiscount:$('#dd').checked,startDay:+$('#sd').value||1,longMin:Math.max(1,Math.min(120,parseInt($('#lm').value,10)||10))};if(SD()!==old){rebucket();$('#hm').value=mk(new Date())}persist('settings');$('#csaved').textContent=' Guardado';setTimeout(()=>{$('#csaved').textContent=''},2500);renderAll()};
+$('#cform').onsubmit=e=>{e.preventDefault();const old=SD();S.settings={limit:Math.max(0,Math.min(99,parseInt($('#lim').value,10)||0)),defDiscount:$('#dd').checked,startDay:+$('#sd').value||1,longMin:Math.max(1,Math.min(120,parseInt($('#lm').value,10)||10)),timer:$('#tm').value!=='0'};if(SD()!==old){rebucket();$('#hm').value=mk(new Date())}persist('settings');$('#csaved').textContent=' Guardado';setTimeout(()=>{$('#csaved').textContent=''},2500);renderAll()};
 
 /* ---------- pestañas ---------- */
 const tabs=[...document.querySelectorAll('nav button')];
