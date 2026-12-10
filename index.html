@@ -186,6 +186,7 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--teal) 
       <p style="margin:0 0 10px">Todo se guarda solo en el navegador de este móvil, no en internet. Si borras los datos del navegador o cambias de móvil se pierde, así que descarga una copia de vez en cuando.</p>
       <div class="row"><button class="btn" id="bk">Descargar copia de seguridad</button><label class="btn ghost" for="rs" style="margin:0;font-size:16px">Restaurar copia</label><input type="file" id="rs" accept=".json,application/json" hidden></div>
       <p class="hint" id="lastSave"></p>
+      <p class="hint">Versión de la app: 8 (10/12/2026)</p>
       <h3 style="margin:18px 0 6px">Empezar de cero</h3>
       <div class="row"><button class="btn ghost" id="rsExits">Borrar todas las salidas</button><button class="btn warn" id="rsAll">Borrar todo</button></div>
       <p class="hint">«Borrar todas las salidas» deja los alumnos y cursos (y sus QR siguen valiendo). «Borrar todo» quita también alumnos y cursos.</p>
@@ -549,7 +550,7 @@ $('#rs').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
   }catch(err){toastPlain('Ese archivo no es una copia válida')}};
 
 load();
-if('serviceWorker'in navigator&&window.isSecureContext&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&window.isSecureContext&&location.protocol!=='file:'){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!window.__rl){window.__rl=1;location.reload()}});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
 $('#hm').value=mk(new Date());
 renderAll();
 }
