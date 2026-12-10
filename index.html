@@ -77,7 +77,7 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--teal) 
 .stop label{color:#fff;display:flex;gap:8px;align-items:center;justify-content:center;font-size:16px}
 .stop input[type=checkbox],td input[type=checkbox]{width:24px;height:24px;min-height:0}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:10;display:flex;gap:12px;align-items:center;max-width:92vw}
-.toast[hidden]{display:none}.toast button{flex:none}.pass.back::after{display:none}.toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+.toast[hidden]{display:none}.outc{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}.outc.late{border-color:var(--warn)}.backbtn{font:700 20px Lexend,sans-serif;background:#1d8a57;color:#fff;border:0;border-radius:14px;padding:16px 22px;min-height:60px;cursor:pointer;box-shadow:0 4px 0 #11593a;display:flex;gap:8px;align-items:center}.backbtn:active{transform:translateY(2px);box-shadow:0 2px 0 #11593a}@media(max-width:600px){.outc{grid-template-columns:minmax(0,1fr)}.backbtn{width:100%;justify-content:center;font-size:22px;min-height:64px}}.toast button{flex:none}.pass.back::after{display:none}.toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
 .note{font-size:14px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--pass) 60%,transparent);margin-bottom:14px}
 .note[hidden]{display:none}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
@@ -100,6 +100,7 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--teal) 
   <div class="note" id="store" hidden></div>
 
   <section id="scan">
+    <div id="outBox" hidden style="margin-bottom:18px"><h3 style="margin:0 0 8px">Fuera ahora</h3><div id="out"></div><p class="hint" style="margin-top:0">Cuando vuelva, pulsa «Ha vuelto» o escanea otra vez su QR.</p></div>
     <div class="grid2">
       <div>
         <button type="button" class="btn big" id="scanBtn"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/><path d="M13 7h4v2M7 15v2h2"/></svg> Escanear QR</button>
@@ -118,7 +119,6 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--teal) 
         <div class="pass empty" id="pass"><div><h3>Sin escaneos todavía</h3><p class="hint">Aquí aparecerá el pase del alumno.</p></div></div>
       </div>
     </div>
-    <div id="outBox" hidden><h3 style="margin:26px 0 8px">Fuera ahora</h3><div id="out"></div><p class="hint">Cuando vuelva, escanea otra vez su QR o pulsa «Ha vuelto».</p></div>
     <h3 style="margin:26px 0 8px">Hoy</h3>
     <table class="stack"><thead><tr><th>Salida</th><th>Vuelta</th><th>Alumno</th><th>Curso</th><th class="n">Fuera</th><th class="n">Este mes</th><th></th></tr></thead><tbody id="today"></tbody></table>
     <p class="hint" id="todayEmpty">Nadie ha salido hoy.</p>
@@ -402,7 +402,7 @@ function renderToday(){
 }
 function renderOut(){const o=openAll();$('#outBox').hidden=!o.length;const now=Date.now();
   $('#out').innerHTML=o.map(e=>{const st=byId(e.sid)||{name:'(alumno borrado)',course:''},d=now-e.t;
-    return '<div class="panel row" style="justify-content:space-between;margin-bottom:8px;padding:10px 14px'+(d>LONG()*60000?';border-color:var(--warn)':'')+'"><div><b>'+esc(st.name)+'</b> <span class="hint">'+esc(st.course)+' · salió a las '+hhmm(e.t)+'</span><div style="font-weight:700'+(d>LONG()*60000?';color:var(--warn)':'')+'">'+fmtMin(d)+' fuera</div></div><button class="btn small" data-back="'+e.id+'">Ha vuelto</button></div>'}).join('')}
+    return '<div class="outc'+(d>LONG()*60000?' late':'')+'"><div><b style="font-size:18px">'+esc(st.name)+'</b> <span class="hint">'+esc(st.course)+' · salió a las '+hhmm(e.t)+'</span><div style="font-weight:700;font-size:18px'+(d>LONG()*60000?';color:var(--warn)':'')+'">'+fmtMin(d)+' fuera</div></div><button class="backbtn" data-back="'+e.id+'"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>Ha vuelto</button></div>'}).join('')}
 $('#out').onclick=e=>{const b=e.target.closest('[data-back]');if(!b)return;const it=openAll().find(x=>x.id===b.dataset.back);if(it)markBack(it)};
 setInterval(()=>{if(!$('#scan').hidden){renderOut();if(openAll().length)renderToday()}},30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderOut();renderToday()}});
